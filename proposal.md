@@ -20,7 +20,7 @@ For each of the steps, I will try to make the scripts similar to what I learn in
 # Uncertain aspects of the project
 There are couple of the things I would like to discuss here:
 
-1. First is downloading the raw FASTQ files. It took little while to get to the source of the raw files (may be I am not confident on finding the easier way to navigate this part). I found your guide to find public dataset using SAR explorer and I got to the part where I can see the FASTQ files url and access them too. There is a bash script using curl command to access that but I am unsure on how to use it or what is the functionality of it. I had one-on-one meeting with Kelsey last week and discussed on this matter. 
+1. First is downloading the raw FASTQ files. It took little while to get to the source of the raw files (may be I am not confident on finding the easier way to navigate this part). I found your guide to find public dataset using SAR explorer and I got to the part where I can see the FASTQ files url and access them too. There is a bash script using curl command to access that but I am unsure on how to use it or what is the functionality of it. I am also not confident on how the output will be stored in my directory once I use the script. I had one-on-one meeting with Kelsey last week and discussed on this matter. 
 Here are some aspects I would need help on 
 
 - A trial run of importing a single raw data file using SRA Explorer was completed by Kelsey during meeting.
@@ -43,7 +43,7 @@ I would be grateful for clarification on this: Given the resources and time spen
 
 2. About the documenting of the genAI use, should the CLAUDE.MD file be included into the final project or it operates on the whole project in the course? To clarify further, do I have to make new CLAUDE.MD file again for this final project? 
 
-3. Is using R or Quarto helpful for analysis in creating figure or graphs about the result produced with alignment? Can you guide me little about how I can be able to do differential gene expression? I did some search on it and I think I will be able to use DESEQ2 package, so does it count as alignment or count of quality reads? Just a little guidance here help me to get clear on what final output I can get with this RNA seq data. 
+3. Is using R or Quarto helpful for analysis in creating figure or graphs about the result produced with alignment? Can you guide me little about how I can be able to do differential gene expression? I did some search on it and I think I will be able to use DESEQ2 package, so is this package also useful for alignment and count of quality reads or is it more than that? Just a little guidance here help me to get clear on what final output I can get with this RNA seq data. 
 
 # Reason to choose this project
 
