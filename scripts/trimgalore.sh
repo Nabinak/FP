@@ -9,7 +9,7 @@ set -euo pipefail
 # Run TrimGalore on the paired-end FASTQ files of one sample
 # Usage: sbatch scripts/trimgalore.sh <R1 FASTQ file> <R2 FASTQ file> <output dir>
 
-# Constants
+# Trimgalore container
 TRIMGALORE_CONTAINER=oras://community.wave.seqera.io/library/trim-galore:2.3.0--a56e49e832976df4
 
 # Copy the placeholder variables
