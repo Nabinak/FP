@@ -26,14 +26,26 @@ while read -r sample_id srr_accession; do
     mv -v "data/fastq/${sample_id}_R2.fastq.gz" "data//fastq/${sample_id}_R2.fastq.gz"
 done < <(cut -f1,2 data/meta/metadata.tsv | tail -n +2)
 ```
+# Download reference files  
+
+# download reference assembly
+wget -P data/ref/assembly.fna https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/004/515/GCF_000004515.5_Glycine_max_v2.1/GCF_000004515.5_Glycine_max_v2.1_genomic.fna.gz
+
+# download reference annotation gtf 
+wget -P data/ref/annotation.gtf https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/004/515/GCF_000004515.5_Glycine_max_v2.1/GCF_000004515.5_Glycine_max_v2.1_genomic.gtf.gz
+
+# download reference transcripts
+wget -P data/ref/transcripts.fna https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/004/515/GCF_000004515.5_Glycine_max_v2.1/GCF_000004515.5_Glycine_max_v2.1_rna_from_genomic.fna.gz
+
 ## Set up: file paths
 ```bash
 # Input:
-- Paired-end RNA-seq reads are in `../data/fastq`
+- Paired-end RNA-seq reads are in `data/fastq`
 
 fastq_dir=../data/fastq
 ref_assembly=data/ref/assembly.fna/GCF_000004515.5_Glycine_max_v2.1_genomic.fna
 ref_transcripts=data/ref/transcripts.fna/GCF_000004515.5_Glycine_max_v2.1_rna_from_genomic.fna
+ref_annotation=data/ref/annotation.gtf/data/ref/annotation.gtf/GCF_000004515.5_Glycine_max_v2.1_genomic.gtf.gz
 
 
 # Base output dir:
@@ -77,7 +89,7 @@ The `star_index.sh` script creates a STAR index for the reference genome,
 and takes 2 arguments: the genome FASTA file and the output dir.
 
 ```bash
-sbatch scripts/star_index.sh "$ref_assembly" "$outdir"/star_index
+sbatch scripts/star_index.sh "$ref_assembly" "$ref_annotation" "$outdir"/star_index
 ```
 
 ## Step 4: Alignment to a reference genome with STAR
