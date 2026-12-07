@@ -42,12 +42,13 @@ apptainer exec "$STAR_CONTAINER" STAR \
     --readFilesCommand zcat \
     --outFileNamePrefix "$outdir/${sample_id}_" \
     --outSAMtype BAM SortedByCoordinate \
+    --quantMode TranscriptomeSAM \
     --runThreadN 8
 
 # Final logging 
 echo 
 echo "# Used STAR version:"
 apptainer exec "$STAR_CONTAINER" STAR --version
-echo "# Successfully finished script star_index.sh"
+echo "# Successfully finished script star.sh"
 date
 
