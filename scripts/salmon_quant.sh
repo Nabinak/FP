@@ -7,26 +7,25 @@
 set -euo pipefail
 
 # Quantify transcript expression with Salmon for the paired-end FASTQ files of one sample
-# Usage: sbatch scripts/salmon_quant.sh <R1 FASTQ file> <R2 FASTQ file> <Salmon index dir> <output dir>
+# Usage: sbatch scripts/salmon_quant.sh <STAR transcriptome BAM> <Transcripts FASTA file> <output dir>
 
 # Constants
 SALMON_CONTAINER=oras://community.wave.seqera.io/library/salmon:2.8.0--3c08cbdc1b311e75
 
 # Copy the placeholder variables
-R1="$1"
-R2="$2"
-index_dir="$3"
-outdir="$4"
+bam="$1"
+transcripts_fa="$2"
+outdir="$3"
+
 
 # Infer the "sample ID" - we need this for the output dir specification
-sample_id=$(basename "$R1" _R1.fastq.gz)
+sample_id=$(basename "$bam" _Aligned.toTranscriptome.out.bam)
 
 # Initial logging
 echo "# Starting script salmon_quant.sh"
 date
-echo "# Input R1 FASTQ file:            $R1"
-echo "# Input R2 FASTQ file:            $R2"
-echo "# Input Salmon index:             $index_dir"
+echo "# Input STAR transcriptome BAM file: $bam"
+echo "# Input Transcripts FASTA file:   $transcripts_fa"
 echo "# Output dir:                     $outdir"
 echo "# Sample ID (inferred):           $sample_id"
 echo
@@ -36,10 +35,9 @@ mkdir -p "$outdir"/logs
 
 # Run Salmon
 apptainer exec "$SALMON_CONTAINER" salmon quant \
-    --index "$index_dir" \
+    --targets "$transcripts_fa" \
     --libType A \
-    --mates1 "$R1" \
-    --mates2 "$R2" \
+    --alignments "$bam" \
     --threads 8 \
     --output "$outdir"/"$sample_id"
 
