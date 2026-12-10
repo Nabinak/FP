@@ -1,12 +1,13 @@
 #!/bin/bash
 #SBATCH --account=PAS3493
 #SBATCH --cpus-per-task=8
-#SBATCH --time=2:00:00
+#SBATCH --mem=64G
+#SBATCH --time=4:00:00
 #SBATCH --output=slurm-star-%j.out
 #SBATCH --mail-type=FAIL
 set -euo pipefail
 
-# Create Star to align paired end trimmed FASTQ files of a sample to a reference genome 
+# Create Star to align paired-end trimmed FASTQ files of a sample to a reference genome 
 # Usuage: sbatch scripts/star.sh <R1 FASTQ file> <R2 FASTQ file> <STAR index dir> <output dir>
 
 # STAR container
@@ -26,20 +27,28 @@ echo "# Starting star.sh"
 date
 echo "# Input R1 FASTQ file:      $fastq_r1"
 echo "# Input R2 FASTQ file:      $fastq_r2"
-echo "# Input star index: $index_dir"
+echo "# Input star index:         $index_dir"
 echo "# Output dir:               $outdir"
-echo "# Sample ID: $sample_id"
+echo "# Sample ID:                $sample_id"
 echo
 
 # Create the output dir (with a subdir for Slurm logs)
 mkdir -p "$outdir"/logs
 
-# # Run Star
-apptainer exec "$STAR_CONTAINER" STAR \
+# # Decompress reads on the host (container has no zcat/gzip)
+tmpdir="${TMPDIR:-/tmp}/star_${sample_id}_$$"
+mkdir -p "$tmpdir"
+trap 'rm -rf "$tmpdir"' EXIT
+
+echo "# Decompressing reads to $tmpdir"
+gzip -cd "$fastq_r1" > "$tmpdir/R1.fastq"
+gzip -cd "$fastq_r2" > "$tmpdir/R2.fastq" 
+
+# Run Star
+apptainer exec --bind "$tmpdir" "$STAR_CONTAINER" STAR \
     --runMode alignReads \
     --genomeDir "$index_dir" \
-    --readFilesIn "$fastq_r1" "$fastq_r2" \
-    --readFilesCommand zcat \
+    --readFilesIn "$tmpdir/R1.fastq" "$tmpdir/R2.fastq" \
     --outFileNamePrefix "$outdir/${sample_id}_" \
     --outSAMtype BAM SortedByCoordinate \
     --quantMode TranscriptomeSAM \

@@ -1,6 +1,7 @@
 #!/bin/bash
 #SBATCH --account=PAS3493
 #SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
 #SBATCH --time=2:00:00
 #SBATCH --output=slurm-star_index-%j.out
 #SBATCH --mail-type=FAIL
@@ -34,6 +35,8 @@ apptainer exec "$STAR_CONTAINER" STAR \
     --genomeDir "$outdir" \
     --genomeFastaFiles "$ref_assembly" \
     --sjdbGTFfile "$ref_annotation" \
+    --sjdbOverhang 149 \
+    --genomeSAindexNbases 13 \
     --runThreadN 8
 
 # Final logging
