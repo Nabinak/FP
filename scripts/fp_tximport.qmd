@@ -1,0 +1,70 @@
+---
+title: "R script for importing gene count for RNA seq analysis"
+author: Nabina Karki
+date: 2026-12-12
+format:
+  html:
+    embed-resources: true
+    toc: true
+---
+
+# R packages
+
+```{r}
+suppressPackageStartupMessages({
+  library(here)
+  library(tximport)
+  library(readr)
+  library(tibble)
+})
+
+salmon_dir  <- here("results/salmon")
+meta_dir    <- here("data/meta")
+out_dir     <- here("results")
+tx2gene_tsv <- here("data/ref/t2gene.tsv")
+salmon_id   <- "sample_id"     # Folder names: e.g., Gm072_control_rep1
+
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+
+# Samples from the metadata
+meta_file <- list.files(meta_dir, pattern = "\\.tsv$", full.names = TRUE)
+stopifnot("Expected exactly one .tsv in data/meta" = length(meta_file) == 1)
+
+meta <- read_tsv(meta_file, col_types = cols(.default = "c"), show_col_types = FALSE)
+meta <- meta[, colSums(!is.na(meta) & meta != "") > 0, drop = FALSE]
+meta <- as.data.frame(meta)
+meta <- meta[!is.na(meta$sample_id) & meta$sample_id != "", , drop = FALSE]
+
+stopifnot(
+  "Missing 'sample_id' column in metadata" = "sample_id" %in% colnames(meta),
+  "Missing configured 'salmon_id' column in metadata" = salmon_id %in% colnames(meta)
+)
+
+files <- file.path(salmon_dir, meta[[salmon_id]], "quant.sf")
+names(files) <- meta$sample_id
+
+missing_files <- files[!file.exists(files)]
+if (length(missing_files) > 0) {
+  stop("Missing quant.sf files:\n", paste(missing_files, collapse = "\n"))
+}
+stopifnot("Missing t2gene.tsv file" = file.exists(tx2gene_tsv))
+message("Samples found: ", length(files))
+
+# ---- Import -------------------------------------------------------------
+tx2gene <- read_tsv(tx2gene_tsv, col_types = cols(.default = "c"), show_col_types = FALSE)
+
+txi <- tximport(files = files, type = "salmon", tx2gene = tx2gene)
+
+# ---- Save ---------------------------------------------------------------
+saveRDS(txi, file.path(out_dir, "tximport_object.rds"))
+write_tsv(as_tibble(txi$counts,    rownames = "gene_id"), file.path(out_dir, "gene_counts.tsv"))
+write_tsv(as_tibble(txi$abundance, rownames = "gene_id"), file.path(out_dir, "gene_tpm.tsv"))
+
+cat("Genes:", nrow(txi$counts), " Samples:", ncol(txi$counts), "\n")
+```
+
+## Session info
+
+```{r}
+sessionInfo()
+```

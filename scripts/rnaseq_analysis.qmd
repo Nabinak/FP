@@ -1,0 +1,273 @@
+---
+title: "RNA-seq count data analysis"
+author: "Nabina Karki"
+date: 2026-12-12
+format:
+  html:
+    embed-resources: true
+    toc: true
+---
+
+## R packages
+
+### Bioconductor packages
+```{r}
+install.packages("BiocManager")
+BiocManager::install("DESeq2")
+```
+
+## Load the packages
+
+```{r}
+library(here)
+library(DESeq2)
+library(tidyverse)
+```
+
+## Set the input and output file paths
+
+```{r}
+# Input file paths
+txi_file <- here("results/tximport_object.rds")
+meta_file <- here("data/meta/metadata.tsv")
+
+# Output file paths
+outdir <- here("results/DE")
+res_file <- here("results/DE/de_results.tsv")
+dds_file <- here("results/DE/dds.rds")
+
+# Create the output dir
+dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+```
+
+## Create a DESeq2 object
+
+### Metadata
+
+Load the metadata:
+
+```{r}
+meta_raw <- read_tsv(meta_file, col_types = cols(.default = "c"), show_col_types = FALSE)
+```
+
+Prepare the metadata for DESeq2:
+
+```{r}
+meta <- meta_raw |>
+  # 1. Drop empty columns and blank rows:
+  select(where(~ any(!is.na(.x) & .x != ""))) |>
+  filter(!is.na(sample_id) & sample_id != "") |>
+  # 2. Sort by the 'sample_id' column:
+  arrange(sample_id) |>
+  # 3. Turn the 'sample_id' column into row names:
+  column_to_rownames("sample_id") |>
+  # 4. Create factor columns and a combined 'group' column:
+  mutate(
+    genotype = factor(genotype, levels = c("Gm072", "Gm137")),
+    treatment = factor(treatment, levels = c("control", "race2", "race3")),
+    replication = factor(replication),
+    group = factor(paste(genotype, treatment, sep = "_"))
+  )
+```
+
+### Samples in each group
+
+```{r}
+meta |> count(group)
+```
+
+### tximport object
+
+Load the `tximport` object:
+
+```{r}
+txi <- readRDS(txi_file)
+```
+
+Align the `tximport` matrices to the metadata row order:
+
+```{r}
+txi$counts <- txi$counts[, rownames(meta), drop = FALSE]
+txi$abundance <- txi$abundance[, rownames(meta), drop = FALSE]
+txi$length <- txi$length[, rownames(meta), drop = FALSE]
+stopifnot(identical(colnames(txi$counts), rownames(meta)))
+```
+
+### Create the DESeq2 object
+
+```{r}
+dds <- DESeqDataSetFromTximport(
+  txi = txi,
+  colData = meta,
+  design = ~group
+)
+
+keep <- rowSums(counts(dds) >= 10) >= 3
+dds <- dds[keep, ]
+dim(dds)
+```
+
+## Principal Component Analysis (PCA)
+
+Normalise the counts:
+
+```{r}
+dds_vst <- varianceStabilizingTransformation(dds)
+```
+
+Run and plot the PCA:
+
+```{r}
+plotPCA(dds_vst, intgroup = c("genotype", "treatment")) +
+  theme_bw() +
+  theme(panel.grid.minor = element_blank())
+```
+
+## Differential Expression (DE) analysis
+
+### Running the DE analysis
+
+```{r}
+dds <- DESeq(dds)
+```
+
+## Extracting the DE results
+
+### The comparisons (made for all possible comparisons)
+
+Each row is one infected-vs-control comparison within a genotype. The group
+names must match the output of `meta |> count(group)`.
+
+```{r}
+padj_cutoff <- 0.05
+
+contrasts <- tribble(
+  ~name,                     ~title,                      ~num,          ~den,
+  "Gm137_race2_vs_control",  "Gm137: race2 vs. control",  "Gm137_race2", "Gm137_control",
+  "Gm137_race3_vs_control",  "Gm137: race3 vs. control",  "Gm137_race3", "Gm137_control",
+  "Gm072_race2_vs_control",  "Gm072: race2 vs. control",  "Gm072_race2", "Gm072_control",
+  "Gm072_race3_vs_control",  "Gm072: race3 vs. control",  "Gm072_race3", "Gm072_control"
+)
+
+# Stop early if a group name is wrong
+stopifnot(all(c(contrasts$num, contrasts$den) %in% levels(dds$group)))
+```
+
+### The results tables
+
+Write a function that extracts and wrangles the results for one comparison:
+
+```{r}
+get_res_df <- function(dds, num, den) {
+  results(dds, contrast = c("group", num, den), alpha = padj_cutoff) |>
+    # 1. Convert it to a regular data frame:
+    as.data.frame() |>
+    # 2. Turn the row names (gene IDs) into a column:
+    rownames_to_column("gene_id") |>
+    # 3. Remove genes with an NA adjusted p-value or fold change:
+    filter(!is.na(padj), !is.na(log2FoldChange)) |>
+    # 4. Classify each gene by direction of change:
+    mutate(
+      status = case_when(
+        padj < padj_cutoff & log2FoldChange > 0 ~ "Upregulated",
+        padj < padj_cutoff & log2FoldChange < 0 ~ "Downregulated",
+        TRUE                                    ~ "Not significant"
+      ),
+      status = factor(status, levels = c("Upregulated", "Downregulated", "Not significant")),
+      DEG = status != "Not significant"
+    )
+}
+```
+
+Run it for every comparison:
+
+```{r}
+res_dfs <- pmap(contrasts, function(name, title, num, den) get_res_df(dds, num, den)) |>
+  set_names(contrasts$name)
+```
+
+### Numbers of Differentially Expressed Genes (DEGs)
+
+How many genes are up- and downregulated in each comparison?
+
+```{r}
+summary_df <- imap_dfr(res_dfs, function(df, name) {
+  tibble(
+    comparison    = name,
+    upregulated   = sum(df$status == "Upregulated"),
+    downregulated = sum(df$status == "Downregulated")
+  )
+})
+summary_df
+```
+
+## Volcano plots
+
+A function that draws one volcano plot:
+
+```{r}
+plot_volcano <- function(df, title) {
+  df |>
+    # Draw the grey genes first, so colored points sit on top:
+    arrange(desc(status)) |>
+    ggplot(aes(x = log2FoldChange, y = -log10(padj), color = status)) +
+    geom_point(alpha = 0.7) +
+    geom_vline(xintercept = 0, linetype = "dashed") +
+    scale_color_manual(
+      values = c(
+        "Upregulated"     = "firebrick",
+        "Downregulated"   = "steelblue",
+        "Not significant" = "grey60"
+      ),
+      drop = FALSE
+    ) +
+    labs(
+      title = title,
+      x = "log2 Fold Change",
+      y = "-log10(adjusted p-value)",
+      color = NULL
+    ) +
+    theme_bw() +
+    theme(panel.grid.minor = element_blank())
+}
+```
+
+Make and show the four plots:
+
+```{r}
+#| fig-width: 6
+#| fig-height: 5
+plots <- pmap(contrasts, function(name, title, num, den) plot_volcano(res_dfs[[name]], title)) |>
+  set_names(contrasts$name)
+
+walk(plots, print)
+```
+
+## Exporting the results
+
+Save the summary, the results tables and the plots:
+
+```{r}
+write_tsv(summary_df, file.path(outdir, "DEG_summary.tsv"))
+
+iwalk(res_dfs, function(df, name) {
+  write_tsv(df, file.path(outdir, paste0(name, "_results.tsv")))
+})
+
+iwalk(plots, function(p, name) {
+  ggsave(file.path(outdir, paste0(name, "_volcano.png")), p,
+         width = 6, height = 5, dpi = 300)
+})
+```
+
+Save the DESeq2 object:
+
+```{r}
+saveRDS(dds, dds_file)
+```
+
+## Session info
+
+```{r}
+sessionInfo()
+```
