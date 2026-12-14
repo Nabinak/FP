@@ -21,7 +21,7 @@ echo "Output dir:         $outdir"
 echo
 
 # Create the output dir if needed
-mkdir -p "$outdir"
+mkdir -p "$outdir"/logs
 
 # Run FastQC with its container
 apptainer exec "$CONTAINER" fastqc --outdir "$outdir" "$fastq"
