@@ -18,20 +18,24 @@ suppressPackageStartupMessages({
   library(tibble)
 })
 
-salmon_dir  <- here("results/salmon")
-meta_dir    <- here("data/meta")
+# Input and outut paths
+salmon_dir  <- here("results/salmon")   # one folder per sample and each with quant.sf  
+meta_dir    <- here("data/meta")        # sample metadata table
 out_dir     <- here("results")
-tx2gene_tsv <- here("data/ref/t2gene.tsv")
-salmon_id   <- "sample_id"     # Folder names: e.g., Gm072_control_rep1
+tx2gene_tsv <- here("data/ref/t2gene.tsv")   # transcript-to-gene table from step 8  
+salmon_id   <- "sample_id"     # metadata colum matching the salmon folder names: e.g., Gm072_control_rep1
 
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-# Samples from the metadata
+# Read the samples from the metadata
 meta_file <- list.files(meta_dir, pattern = "\\.tsv$", full.names = TRUE)
 stopifnot("Expected exactly one .tsv in data/meta" = length(meta_file) == 1)
 
+# Read every column and drop columns that are empty
 meta <- read_tsv(meta_file, col_types = cols(.default = "c"), show_col_types = FALSE)
 meta <- meta[, colSums(!is.na(meta) & meta != "") > 0, drop = FALSE]
+
+# Remove blank rows and make sure no sample appear twice
 meta <- as.data.frame(meta)
 meta <- meta[!is.na(meta$sample_id) & meta$sample_id != "", , drop = FALSE]
 
@@ -40,9 +44,11 @@ stopifnot(
   "Missing configured 'salmon_id' column in metadata" = salmon_id %in% colnames(meta)
 )
 
+# Build path to each sample's quant.sf
 files <- file.path(salmon_dir, meta[[salmon_id]], "quant.sf")
 names(files) <- meta$sample_id
 
+# Fail before importing if any input is missing and list which files are absent
 missing_files <- files[!file.exists(files)]
 if (length(missing_files) > 0) {
   stop("Missing quant.sf files:\n", paste(missing_files, collapse = "\n"))
@@ -50,16 +56,19 @@ if (length(missing_files) > 0) {
 stopifnot("Missing t2gene.tsv file" = file.exists(tx2gene_tsv))
 message("Samples found: ", length(files))
 
-# ---- Import -------------------------------------------------------------
+# Import and summarize to gene level, tximport sums the transcript-level estimates of each gene for every samples
 tx2gene <- read_tsv(tx2gene_tsv, col_types = cols(.default = "c"), show_col_types = FALSE)
 
 txi <- tximport(files = files, type = "salmon", tx2gene = tx2gene)
 
-# ---- Save ---------------------------------------------------------------
+# Save the tximport object and results
 saveRDS(txi, file.path(out_dir, "tximport_object.rds"))
+
+# Gene-level estimated counts for inspection
 write_tsv(as_tibble(txi$counts,    rownames = "gene_id"), file.path(out_dir, "gene_counts.tsv"))
 write_tsv(as_tibble(txi$abundance, rownames = "gene_id"), file.path(out_dir, "gene_tpm.tsv"))
 
+# Report the matrix size
 cat("Genes:", nrow(txi$counts), " Samples:", ncol(txi$counts), "\n")
 ```
 
