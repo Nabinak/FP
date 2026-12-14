@@ -4,7 +4,7 @@
 - Date created: 2026-11-15
 - Date last modified: 2026-11-29
 - This was run at the Pitzer cluster of the Ohio Supercomputer Center (<https://www.osc.edu>)
-- OSC working dir:`/fs/ess/PAS3493/people/nabink77/FP`
+- OSC working dir:`/fs/ess/PAS3493/people/nabinak77/FP`
 - GitHub repository: <https://github.com/Nabinak/FP>
 
 ## Prerequisities
@@ -56,9 +56,9 @@ wget -P data/ref/transcripts.fna https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/00
 # Input:
 - Paired-end RNA-seq reads are in `data/fastq`
 
-fastq_dir=../data/fastq
+fastq_dir=data/fastq
 ref_assembly=data/ref/assembly.fna/GCF_000004515.5_Glycine_max_v2.1_genomic.fna
-ref_annotation=data/ref/annotation.gtf/data/ref/annotation.gtf/GCF_000004515.5_Glycine_max_v2.1_genomic.gtf
+ref_annotation=data/ref/annotation.gtf/GCF_000004515.5_Glycine_max_v2.1_genomic.gtf
 ref_transcripts=results/gffread/transcripts.fa
 
 # Base output dir:
